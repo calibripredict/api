@@ -66,7 +66,7 @@ There are **two ways** to authenticate a private request, and they map to two ki
 - **API key (HMAC signing)** — for server-to-server integrations and bots. You mint an API key + secret and sign every request with an HMAC-SHA256 header trio. This is the path documented immediately below.
 - **Session (cookie + CSRF)** — for browser / wallet clients. You log in through the [Identity & Sessions](#identity-sessions) endpoints (email + password, social, or Sign-In-With-Ethereum) and receive an HTTP-only session cookie. Subsequent requests are authenticated by that cookie; unsafe methods also carry a `csrf_token`.
 
-Both paths resolve to the **same member identity** downstream. The gateway validates the credential (HMAC signature or session), then forwards a trusted, short-lived JWT to the engine and orchestrator on the internal network — so pythia and atlas see the same authenticated member regardless of which path you used.
+Both paths resolve to the **same member identity** downstream. The gateway validates the credential (HMAC signature or session), then forwards a trusted, short-lived JWT to the engine and orchestrator on the internal network — so the engine and the orchestrator see the same authenticated member regardless of which path you used.
 
 Authentication proves **who you are**. It does not authorise the movement of any funds: every order additionally carries your own [EIP-712 signature](#place-signed-order), and every transfer out of your Safe is a transaction you sign. A compromised API key or session can therefore read your account, but cannot spend from your Safe.
 
@@ -577,7 +577,7 @@ Public endpoints need no authentication. Order placement and account data requir
 
 ### Caching
 
-Every route under `/pythia/public` sends a `Cache-Control` header, so a shared
+Every public market-data route sends a `Cache-Control` header, so a shared
 cache or CDN may serve it. Treat these as the freshness contract:
 
 | Route class | Header |
@@ -1859,7 +1859,7 @@ Orders match and settle **entirely on-chain** via three contracts:
 
 - **CTF Exchange** (`exchange_address` from `ctf-config`) — settles a match with `matchOrders`, **minting a complete set** of outcome tokens from the collateral both legs provide (both legs are BUYs). `matchOrders` is operator-only: Calibri submits the transaction and pays the gas, but it can only submit orders both parties have signed.
 - **Gnosis Conditional Tokens** — your YES/NO positions are **ERC-1155 outcome shares** minted at settlement. A complete YES + NO set is always worth `1.00` USDC.
-- **PythiaResolver** — at event resolution Calibri reports the outcome on-chain; the winning outcome token becomes redeemable for the **full `1.00` USDC per share**, the losing token for `0.00`. There is **no redemption fee** — the platform fee was already taken at trade time, pulled on-chain from the taker's Safe at settlement.
+- **CalibriResolver** — at event resolution Calibri reports the outcome on-chain; the winning outcome token becomes redeemable for the **full `1.00` USDC per share**, the losing token for `0.00`. There is **no redemption fee** — the platform fee was already taken at trade time, pulled on-chain from the taker's Safe at settlement.
 
 Because settlement is on-chain, an order only fills when its on-chain transaction succeeds — there is no off-chain promise of backing. **Your winnings are not credited automatically** — once the market resolves you redeem them yourself (next section).
 
@@ -1869,7 +1869,7 @@ This is the step people most often miss. **Winners are not auto-paid.** On-chain
 
 **The win lifecycle:**
 
-1. **Market resolves on-chain.** Calibri reports the outcome via `PythiaResolver`. Your winning outcome token is now redeemable for `1.00` USDC/share (full amount, no fee); the losing token is worth `0`.
+1. **Market resolves on-chain.** Calibri reports the outcome via `CalibriResolver`. Your winning outcome token is now redeemable for `1.00` USDC/share (full amount, no fee); the losing token is worth `0`.
 2. **You redeem.** Build a `redeemPositions` call, sign it as a Safe `SafeTx`, and relay it via [Relay Safe transaction](#relay-safe-transaction). The operator executes it and pays the gas.
 3. **USDC lands in your Safe** and is mirrored to your off-chain `balance_safe`.
 4. **You withdraw** from the Safe whenever you like (next section).
@@ -1911,7 +1911,7 @@ Only your **available (`balance_safe`)** funds are freely withdrawable. Collater
 
 ## Resolution, UMA &amp; the deadman switch
 
-Every market has a scheduled resolution time (`resolveBy`). What happens from there is a **permissionless escalation ladder** enforced by `PythiaResolver` — the one thing you trust Calibri for is reporting the **correct outcome on time**, and that trust is bounded at every step.
+Every market has a scheduled resolution time (`resolveBy`). What happens from there is a **permissionless escalation ladder** enforced by `CalibriResolver` — the one thing you trust Calibri for is reporting the **correct outcome on time**, and that trust is bounded at every step.
 
 1. **Operator report (the normal path).** At or after `resolveBy`, Calibri reports the outcome on-chain (`report → reportPayouts`). Your winning outcome token becomes redeemable for the full `1.00` USDC/share (see [Redeeming winnings](#redeeming-winnings)); the losing token for `0`. This is a single call per market and is what happens in virtually all cases.
 2. **Grace window → UMA escalation (≈ 7 days).** If Calibri has **not** reported by `resolveBy + grace window`, resolution becomes **permissionless**: *anyone* may call `escalateToUMA(questionId)` to push the question to **UMA's Optimistic Oracle**, which returns the *true* outcome trustlessly — so a market still settles to the correct result, and winners are paid, even if Calibri never acts. (The grace window is a configured value, currently **7 days**; the resolver contract bounds it to 1 hour–14 days. UMA escalation applies only on deployments with an Optimistic Oracle configured; without one, a market skips straight to the deadman void below.)
@@ -2850,7 +2850,7 @@ Two pagination conventions are in use, depending on the service:
 | Per-Page | Number of items per page               | 100     |
 | Total    | Total number of items across all pages | 150     |
 
-- **Pythia public reads** (events, markets, order book, tickers, k-line, leaderboard, activity, recent contracts) take a **`limit`** query parameter only (some also accept `time_from` / `time_to`) and do **not** emit pagination headers — they return the most-recent / top-N slice directly.
+- **Public market-data reads** (events, markets, order book, tickers, k-line, leaderboard, activity, recent contracts) take a **`limit`** query parameter only (some also accept `time_from` / `time_to`) and do **not** emit pagination headers — they return the most-recent / top-N slice directly.
 
 ### Market &amp; event lifecycle
 

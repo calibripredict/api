@@ -26,7 +26,7 @@ Errors carry a machine-readable **code** array in the body. Match on the code, n
 
 Codes are namespaced by domain (`market.order.*`, `public.*`, `account.*`, `identity.*`, `prediction.*`). The catalog below lists the codes you are most likely to encounter as an integrator; new codes may be added over time, so treat an unknown code as a generic failure of its HTTP class.
 
-## Trading &amp; orders (pythia)
+## Trading &amp; orders
 
 | Code | Typical status | Meaning |
 | ---- | -------------- | ------- |
@@ -53,7 +53,7 @@ Codes are namespaced by domain (`market.order.*`, `public.*`, `account.*`, `iden
 | `auth.required` | 401 | Authentication required |
 | `server.error` | 500 | Unexpected server error |
 
-## Self-custody — Safe, relay &amp; session keys (atlas)
+## Self-custody — Safe, relay &amp; session keys
 
 | Code | Typical status | Meaning |
 | ---- | -------------- | ------- |
@@ -71,7 +71,7 @@ Codes are namespaced by domain (`market.order.*`, `public.*`, `account.*`, `iden
 There are no deposit, withdrawal, or beneficiary error codes: Calibri holds no balance for you, so funding and withdrawal are on-chain actions on your own Safe rather than API calls.
 </aside>
 
-## Identity &amp; sessions (persona)
+## Identity &amp; sessions
 
 | Code | Typical status | Meaning |
 | ---- | -------------- | ------- |
@@ -81,7 +81,3 @@ There are no deposit, withdrawal, or beneficiary error codes: Calibri holds no b
 | `identity.session.otp_rate_limited` | 429 | Too many 2FA attempts |
 | `identity.wallet.already_linked` | 409 | Wallet already linked to this account |
 | `identity.wallet.account_already_linked` | 409 | Wallet already linked to a different account |
-
-## Signed (non-custodial) orders (atlas)
-
-Signed-order rejections are returned as `422` with a descriptive message, e.g. `signed_order with signature is required for non-custodial orders`, `Member safe is not settlement-ready`, or `signed_order signature does not match the signer`. See [Place signed order](#place-signed-order) for the full server-side validation list.
