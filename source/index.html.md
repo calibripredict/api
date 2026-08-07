@@ -5,7 +5,7 @@ title: Calibri API Documentation
 #   - shell
 
 toc_footers:
-  - <a href="https://app.calibri.io" target="_blank">Calibri</a>
+  - <a href="https://calibri.io" target="_blank">Calibri</a>
 
 includes:
   - errors
@@ -42,7 +42,7 @@ A custodial mode — where Calibri holds your funds and orders need no signature
 
 The API suite consists of public and private endpoints. Private endpoints require your requests to be signed for authentication. In order to sign your requests, you will need to create and API key and secret, and have 2FA enabled:
 
-1. Sign into your account <a href="https://app.calibri.io" target="_blank">Calibri</a>
+1. Sign into your account <a href="https://calibri.io" target="_blank">Calibri</a>
 2. Head to the <strong>Profile</strong> page by clicking the profile icon at the top right
 3. Enable 2FA
 4. Create a new API key
@@ -52,12 +52,12 @@ Use your API key and secret to sign your requests for all private endpoints. (Pu
 
 All private requests use the following base URLs:
 
-- Base url REST: `https://app.calibri.io/api/v2/atlas`
-- Base url Websocket: `wss://app.calibri.io/api/v2/websocket`
+- Base url REST: `https://calibri.io/api/v2/atlas`
+- Base url Websocket: `wss://calibri.io/api/v2/websocket`
 
 For identity and session management (sign-in):
 
-- Base url: `https://app.calibri.io/api/v2/persona`
+- Base url: `https://calibri.io/api/v2/persona`
 
 # Authentication
 
@@ -105,7 +105,7 @@ module.exports = (method, path, body = "") => {
 > Example — the exact string signed for a POST:
 
 ```text
-1700000000000abc123POST/api/v2/atlas/account/predictions/orders{"market":"1","side":"yes"}
+1700000000000abc123POST/api/v2/atlas/account/orders{"market":"1","side":"yes"}
 └─ nonce ────┘└ kid ┘└ M ┘└─ path (query included) ─────────────┘└─ raw body ───────────┘
 ```
 
@@ -155,16 +155,16 @@ Sign the body you actually send. If your HTTP client re-serialises JSON (reorder
 
 ```shell
 # 1. Log in — the response Set-Cookie header holds your session
-curl -X POST https://app.calibri.io/api/v2/persona/identity/sessions \
+curl -X POST https://calibri.io/api/v2/persona/identity/sessions \
   -c cookies.txt -H 'content-type: application/json' \
   -d '{"email":"user@example.com","password":"••••••••"}'
 # → 201 { "uid": "IDABC123", ..., "csrf_token": "9f2c…" }
 
 # 2. Reuse the cookie on any private request
-curl https://app.calibri.io/api/v2/atlas/account/balances -b cookies.txt
+curl https://calibri.io/api/v2/atlas/account/balances -b cookies.txt
 
 # 3. Unsafe methods (POST/PUT/PATCH/DELETE) also send the CSRF token
-curl -X POST https://app.calibri.io/api/v2/atlas/account/predictions/orders \
+curl -X POST https://calibri.io/api/v2/atlas/account/orders \
   -b cookies.txt -H 'content-type: application/json' \
   -H 'X-CSRF-Token: 9f2c…' -d '{ ... }'
 ```
@@ -192,7 +192,7 @@ const axios = require("axios");
 const sign = require("./sign");
 
 getBalances = async () => {
-  const baseUrl = "https://app.calibri.io";
+  const baseUrl = "https://calibri.io";
   const method = "GET";
   const path = `/api/v2/atlas/account/balances?nonzero=true`;
   const headers = sign(method, path); // no body on a GET
@@ -214,9 +214,9 @@ const axios = require("axios");
 const sign = require("./sign");
 
 placeOrder = async () => {
-  const baseUrl = "https://app.calibri.io";
+  const baseUrl = "https://calibri.io";
   const method = "POST";
-  const path = `/api/v2/atlas/account/predictions/orders`;
+  const path = `/api/v2/atlas/account/orders`;
 
   // Serialise ONCE, sign that exact string, and send that exact string.
   const body = JSON.stringify({
@@ -247,21 +247,20 @@ placeOrder = async () => {
     "currency": "usdc",
     "balance": "0",
     "locked": "0",
-    "total": "0",
     "balance_safe": "1250.00",
     "locked_safe": "60.00"
   }
 ]
 ```
 
-`https://app.calibri.io/api/v2/atlas/account/balances`
+`https://calibri.io/api/v2/atlas/account/balances`
 
 Returns your balances per currency. The fields that matter are **`balance_safe`**
 (available) and **`locked_safe`** (reserved by resting orders) — the off-chain
 **mirror** of the USDC held in your own on-chain Safe.
 
-`balance` / `locked` / `total` are the operator-held pool. Calibri does not
-operate one, so they are **always `"0"`**; they remain on the row for schema
+`balance` and `locked` are the operator-held pool. Calibri does not operate
+one, so they are **always `"0"`**; they remain on the row for schema
 stability. See [Balances](#balances).
 
 <aside class="warning">
@@ -272,7 +271,7 @@ stability. See [Balances](#balances).
 
 Account identity, login/logout, and KYC live in the **persona** service. All paths below are prefixed with the persona base URL:
 
-- Base URL: `https://app.calibri.io/api/v2/persona`
+- Base URL: `https://calibri.io/api/v2/persona`
 
 Responses are plain JSON objects (no envelope). Errors are returned as `{ "errors": ["<code>"] }` (see [Error codes](#errors)). A successful login/signup sets an HTTP-only **session cookie** and returns a **`csrf_token`**; send that cookie on later requests and the token via `X-CSRF-Token` on unsafe methods (see [Session authentication](#session-authentication-cookie-csrf)).
 
@@ -340,7 +339,7 @@ Create a new account. `refid` (a referral code) is optional. On success an email
   "entity_type": "individual",
   "wallet_address": null,
   "referral_code": "R4NDOM",
-  "referral_link": "https://app.calibri.io/r/R4NDOM",
+  "referral_link": "https://calibri.io/r/R4NDOM",
   "can_change_password": true,
   "can_link_wallet": true,
   "labels": [],
@@ -571,9 +570,9 @@ Calibri's prediction-market endpoints. The model is **events → markets → con
 
 Public endpoints need no authentication. Order placement and account data require [authentication](#authentication) (API key or session).
 
-- Public base URL: `https://app.calibri.io/api/v2/pythia/public`
-- Trading base URL: `https://app.calibri.io/api/v2/pythia`
-- Account base URL: `https://app.calibri.io/api/v2/atlas/account/predictions`
+- Public base URL: `https://calibri.io/api/v2/pythia/public`
+- Trading base URL: `https://calibri.io/api/v2/pythia`
+- Account base URL: `https://calibri.io/api/v2/atlas/account`
 
 ### Caching
 
@@ -599,7 +598,7 @@ Every order on Calibri is self-custodial. In summary:
 | --- | --- |
 | **Custody of funds** | Your own 1-of-1 Gnosis Safe on-chain (USDC); withdrawable even if the operator is down |
 | **Balances** | `balance_safe` (available) / `locked_safe` (reserved) on the [balances endpoint](#all-balances) |
-| **Placing orders** | An [EIP-712-signed order](#place-signed-order) to `POST /api/v2/atlas/account/predictions/orders`; atlas validates the signature and relays it to the engine |
+| **Placing orders** | An [EIP-712-signed order](#place-signed-order) to `POST /api/v2/atlas/account/orders`; atlas validates the signature and relays it to the engine |
 | **Order collateral** | Locks `locked_safe` — the mirror of your on-chain Safe USDC — plus a [taker-fee reserve](#the-fee-is-reserved-when-you-place-not-when-you-fill) |
 | **Contracts** | Each leg is stamped `custody: "self"`; `settlement_status` carries the on-chain mint badge |
 | **Settlement** | On-chain: a complete set of outcome tokens is minted from the collateral both legs provide |
@@ -1251,7 +1250,7 @@ A unified, recent platform-activity feed across trades, large trades, settlement
 List your prediction orders, or fetch one by id. Each element has the same shape as the [Place signed order](#place-signed-order) response (see the [Order](#order) model). **Open** orders (`state = wait`) are served live from the engine; **terminal** orders (`done` / `cancel` / `reject`) come from history. `GET /orders/{id}` returns a single order; 404 `market.order.not_found` if it isn't yours or doesn't exist.
 
 <aside class="notice">
-Orders are <strong>read</strong> from the engine here, but <strong>placed</strong> through atlas at <a href="#place-signed-order"><code>POST /api/v2/atlas/account/predictions/orders</code></a>, which is where the signature is attached. Posting an unsigned order straight to the engine is not a supported path.
+Orders are <strong>read</strong> from the engine here, but <strong>placed</strong> through atlas at <a href="#place-signed-order"><code>POST /api/v2/atlas/account/orders</code></a>, which is where the signature is attached. Posting an unsigned order straight to the engine is not a supported path.
 </aside>
 
 ### Parameters
@@ -1286,8 +1285,8 @@ Cancels a resting order and releases its locked collateral — and any unconsume
 
 ## <span class="request-type__get">GET</span> Your contracts / positions
 
-`GET /api/v2/atlas/account/predictions/contracts`<br/>
-`GET /api/v2/atlas/account/predictions/contracts/{id}`
+`GET /api/v2/atlas/account/contracts`<br/>
+`GET /api/v2/atlas/account/contracts/{id}`
 
 > Response
 
@@ -1327,7 +1326,7 @@ A winning contract settles to the **full `1.00` per share**; the platform fee (`
 
 ## <span class="request-type__get">GET</span> Pending rewards
 
-`GET /api/v2/atlas/account/predictions/rewards/pending`
+`GET /api/v2/atlas/account/rewards/pending`
 
 > Response
 
@@ -1341,7 +1340,7 @@ Your live **accrued-but-not-yet-paid** reward balance, split into the **maker re
 
 ## <span class="request-type__get">GET</span> Market-request eligibility
 
-`GET /api/v2/atlas/account/predictions/market_requests/eligibility`
+`GET /api/v2/atlas/account/market_requests/eligibility`
 
 > Response
 
@@ -1355,7 +1354,7 @@ Whether you may suggest a new market. Eligibility requires a minimum number of c
 
 ## <span class="request-type__get">GET</span> Your market requests
 
-`GET /api/v2/atlas/account/predictions/market_requests`
+`GET /api/v2/atlas/account/market_requests`
 
 > Response
 
@@ -1383,7 +1382,7 @@ Your submitted market suggestions and their review `status` (paginated). `admin_
 
 ## <span class="request-type__post">POST</span> Suggest a market
 
-`POST /api/v2/atlas/account/predictions/market_requests`
+`POST /api/v2/atlas/account/market_requests`
 
 > Body
 
@@ -1448,14 +1447,13 @@ Two endpoints expose this: [CTF config](#ctf-config) (per-market — adds the ma
 
 ### Balances
 
-Your on-chain Safe funds are mirrored off-chain as **`balance_safe`** (available) and **`locked_safe`** (reserved by resting orders and their fee reserve) on the [balances endpoint](#all-balances). `balance` / `locked` / `total` are the operator-held pool, which Calibri does not operate — they are always `"0"`.
+Your on-chain Safe funds are mirrored off-chain as **`balance_safe`** (available) and **`locked_safe`** (reserved by resting orders and their fee reserve) on the [balances endpoint](#all-balances). `balance` and `locked` are the operator-held pool, which Calibri does not operate — they are always `"0"`.
 
 ```json
 {
   "currency": "usdc",
   "balance": "0",
   "locked": "0",
-  "total": "0",
   "balance_safe": "150.00",
   "locked_safe": "40.00"
 }
@@ -1463,7 +1461,7 @@ Your on-chain Safe funds are mirrored off-chain as **`balance_safe`** (available
 
 ## <span class="request-type__get">GET</span> CTF config
 
-`GET /api/v2/atlas/account/predictions/markets/{id}/ctf-config`
+`GET /api/v2/atlas/account/wallet/markets/{id}`
 
 > Response
 
@@ -1520,7 +1518,7 @@ Everything the browser needs to build and sign an order for a CTF-registered mar
 
 ## <span class="request-type__get">GET</span> CTF wallet
 
-`GET /api/v2/atlas/account/predictions/ctf/wallet`
+`GET /api/v2/atlas/account/wallet`
 
 ### Description
 
@@ -1534,7 +1532,7 @@ Member-level funding config — the **same body as [CTF config](#ctf-config) min
 
 ## <span class="request-type__post">POST</span> Relay Safe transaction
 
-`POST /api/v2/atlas/account/predictions/ctf/relay`
+`POST /api/v2/atlas/account/wallet/relay`
 
 > Body
 
@@ -1614,7 +1612,7 @@ the pre-existing behaviour: prompt the passkey per order.
 
 ## <span class="request-type__get">GET</span> Session key status
 
-`GET /api/v2/atlas/account/predictions/ctf/session-key`
+`GET /api/v2/atlas/account/wallet/session-key`
 
 > Response (enabled)
 
@@ -1653,7 +1651,7 @@ wallet.
 
 ## <span class="request-type__post">POST</span> Authorise a session key
 
-`POST /api/v2/atlas/account/predictions/ctf/session-key`
+`POST /api/v2/atlas/account/wallet/session-key`
 
 > Body
 
@@ -1701,7 +1699,7 @@ error; asking for less gets exactly what you asked for.
 
 ## <span class="request-type__delete">DELETE</span> Revoke a session key
 
-`DELETE /api/v2/atlas/account/predictions/ctf/session-key`
+`DELETE /api/v2/atlas/account/wallet/session-key`
 
 > Body (optional)
 
@@ -1751,7 +1749,7 @@ There is deliberately <strong>no per-order size cap</strong> on session-signed o
 
 ## <span class="request-type__post">POST</span> Place signed order
 
-`POST /api/v2/atlas/account/predictions/orders`
+`POST /api/v2/atlas/account/orders`
 
 > Body
 
@@ -1888,7 +1886,7 @@ redeemPositions(
 `indexSets = [1, 2]` redeems both sides the Safe holds for the condition at once: the winning side pays out its `1.00`/share, the losing side pays `0`. ABI-encode this as the `data` and relay it as a Safe `USDC`-collateral redemption:
 
 ```shell
-curl -X POST https://app.calibri.io/api/v2/atlas/account/predictions/ctf/relay \
+curl -X POST https://calibri.io/api/v2/atlas/account/wallet/relay \
   -b cookies.txt -H 'content-type: application/json' \
   -d '{
     "safe": "0x0DECE7...",
@@ -1929,13 +1927,13 @@ A complete walk-through — buy **100 YES shares at 0.60** on market `12` from a
 
 ```shell
 # 1a. get a nonce (also sets a temporary cookie)
-curl -X POST https://app.calibri.io/api/v2/persona/identity/sessions/web3/nonce \
+curl -X POST https://calibri.io/api/v2/persona/identity/sessions/web3/nonce \
   -c cookies.txt -H 'content-type: application/json' \
   -d '{"address":"0xE1188438C85C98aADFf1a88f97764E607B4978C3"}'
 # → { "nonce": "9f2c..." }
 
 # 1b. sign the SIWE message in your wallet, then exchange it for a session
-curl -X POST https://app.calibri.io/api/v2/persona/identity/sessions/web3 \
+curl -X POST https://calibri.io/api/v2/persona/identity/sessions/web3 \
   -b cookies.txt -c cookies.txt -H 'content-type: application/json' \
   -d '{"message":"<EIP-4361 message>","signature":"0x<siwe signature>"}'
 # → { "uid": "CC4BF46C", "csrf_token": "..." }   (session cookie now in cookies.txt)
@@ -1944,7 +1942,7 @@ curl -X POST https://app.calibri.io/api/v2/persona/identity/sessions/web3 \
 **Step 2 — Fetch the market's CTF config.** This returns your Safe, the exchange, the YES/NO token ids, and any one-time approvals.
 
 ```shell
-curl https://app.calibri.io/api/v2/atlas/account/predictions/markets/12/ctf-config \
+curl https://calibri.io/api/v2/atlas/account/wallet/markets/12 \
   -b cookies.txt
 ```
 
@@ -1965,7 +1963,7 @@ curl https://app.calibri.io/api/v2/atlas/account/predictions/markets/12/ctf-conf
 **Step 3 — One-time: make the Safe trade-ready.** Only when `safe_setup.ready` is `false`. Sign each `call.hash` in your wallet and relay it (Calibri pays the gas).
 
 ```shell
-curl -X POST https://app.calibri.io/api/v2/atlas/account/predictions/ctf/relay \
+curl -X POST https://calibri.io/api/v2/atlas/account/wallet/relay \
   -b cookies.txt -H 'content-type: application/json' \
   -d '{"safe":"0x0DECE7...","to":"0x...","data":"0x...","operation":0,"signature":"0x<sig over call.hash>"}'
 ```
@@ -2011,7 +2009,7 @@ const signature = await account.signTypedData({
 **Step 6 — Submit the signed order.** Field names in `signed_order` are snake_case.
 
 ```shell
-curl -X POST https://app.calibri.io/api/v2/atlas/account/predictions/orders \
+curl -X POST https://calibri.io/api/v2/atlas/account/orders \
   -b cookies.txt -H 'content-type: application/json' \
   -d '{
     "market":"12", "side":"yes", "ord_type":"limit", "volume":"100", "price":"0.60",
@@ -2029,8 +2027,8 @@ curl -X POST https://app.calibri.io/api/v2/atlas/account/predictions/orders \
 **Step 7 — Track it.** Your order rests on the shared book until matched; matching and settlement then happen on-chain.
 
 ```shell
-curl https://app.calibri.io/api/v2/pythia/orders/305 -b cookies.txt           # order state
-curl https://app.calibri.io/api/v2/atlas/account/predictions/contracts -b cookies.txt  # your positions
+curl https://calibri.io/api/v2/pythia/orders/305 -b cookies.txt           # order state
+curl https://calibri.io/api/v2/atlas/account/contracts -b cookies.txt  # your positions
 ```
 
 **Step 8 — When the event resolves, redeem.** Your winning shares are now worth the full `1.00` USDC each (no redemption fee — the fee was taken at trade time), but are **not** auto-paid. Sign a `redeemPositions` Safe tx and relay it (see [Redeeming winnings](#redeeming-winnings)); the USDC lands in your Safe (`balance_safe`), ready to withdraw. If Calibri never resolves, recover your collateral via the [deadman switch](#resolution-uma-the-deadman-switch).
@@ -2155,7 +2153,7 @@ const axios = require("axios");
 const sign = require("./sign");
 
 getTransactions = async () => {
-  const baseUrl = "https://app.calibri.io";
+  const baseUrl = "https://calibri.io";
   const method = "GET";
   // The query string is part of the signed path — sign this exact string.
   const path = `/api/v2/atlas/account/transactions?currency=usdc&type=deposit&limit=25&page=1`;
@@ -2383,7 +2381,7 @@ const WebSocket = require("ws");
 
 async function connectWssPublic() {
   try {
-    const baseUrl = `wss://app.calibri.io/api/v2`;
+    const baseUrl = `wss://calibri.io/api/v2`;
     const streams = "?stream=12.ob-inc&stream=15.ob-inc";
     const path = `/websocket/public${streams}`;
 
@@ -2440,7 +2438,7 @@ const WebSocket = require("ws");
 
 async function connectWssPublic() {
   try {
-    const baseUrl = `wss://app.calibri.io/api/v2`;
+    const baseUrl = `wss://calibri.io/api/v2`;
     const streams = "?stream=12.kline-15m";
     const path = `/websocket/public${streams}`;
 
@@ -2491,7 +2489,7 @@ Subscribe to the K-LINE (OHLC) for the specified market to get updates on the OH
 
 ```javascript
 const ws = new WebSocket(
-  "wss://app.calibri.io/api/v2/websocket/public?stream=crypto.BTC-USD"
+  "wss://calibri.io/api/v2/websocket/public?stream=crypto.BTC-USD"
 );
 
 ws.on("message", (raw) => {
@@ -2551,7 +2549,7 @@ an outbound exchange connection unless it asked to. Where it is off, no
 ```javascript
 async function connectWssPrivate() {
   try {
-    const baseUrl = `wss://app.calibri.io/api/v2`;
+    const baseUrl = `wss://calibri.io/api/v2`;
     const streams =
       "?stream=12.ob-inc&stream=15.ob-inc&stream=order&stream=trade&stream=balance";
     const path = `/websocket/private${streams}`;
@@ -3028,7 +3026,7 @@ while the metadata fields remain.
 
 ### Account
 
-Your funds are `balance_safe` / `locked_safe` — the off-chain mirror of the USDC in your on-chain Safe. `balance` / `locked` / `total` are the operator-held pool, which Calibri does not operate; they are always `"0"` and are retained only for schema stability. All values are decimal strings.
+Your funds are `balance_safe` / `locked_safe` — the off-chain mirror of the USDC in your on-chain Safe. `balance` and `locked` are the operator-held pool, which Calibri does not operate; they are always `"0"` and are retained only for schema stability. There is **no** `total` field — earlier versions of this document claimed one, and the API has never returned it. All values are decimal strings.
 
 | Name         | Type   | Description                                                        |
 | ------------ | ------ | ----------------------------------------------------------------- |
@@ -3037,7 +3035,6 @@ Your funds are `balance_safe` / `locked_safe` — the off-chain mirror of the US
 | locked_safe  | string | **Reserved** by resting signed orders and their taker-fee reserve. |
 | balance      | string | Operator-held pool — always `"0"`.                                |
 | locked       | string | Operator-held pool — always `"0"`.                                |
-| total        | string | `balance + locked` — always `"0"`.                                |
 
 ### Websocket orderbook snapshot
 
