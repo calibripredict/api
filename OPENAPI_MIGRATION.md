@@ -94,6 +94,53 @@ schema in CI, per service. Without that, this is a one-off transcription that is
 wrong within a month. With it, the spec is the thing that fails the build when a
 serializer changes.
 
+## Status
+
+**Phase 1 is done.** pythia's public surface generates from handler annotations
+via `swaggo/swag` v2 (`--v3.1`), 18 paths, validated by Redocly and by Mintlify,
+and synced to the docs repo by CI on every master build. See
+`pythia:scripts/gen-openapi.sh` and `pythia:.github/workflows/openapi.yml`.
+
+Three things that were not obvious going in, recorded so phases 2 and 3 do not
+rediscover them:
+
+- **swag reproduced the hand-authored spec exactly** — same 18 paths, and every schema matching field for field with no type differences. It resolves shadowed json tags the way the encoder does, which is what the whole embedded-`MarketMeta` design depended on.
+- **Generation was non-deterministic** until the scan was fixed. `--dir ./,./internal/api` walked the package twice under two names and map iteration decided which won, so consecutive runs differed. A drift check against a non-deterministic generator fails on every build and gets switched off within a week.
+- **Two things no annotation can express**, handled in a post-processing step rather than by hand-editing an output that is regenerated: `security: []`, and stripping the Go package prefix swag puts on every schema name (`internal_api.MarketPayload` would otherwise become the class name in every generated SDK).
+
+## Phases 2 and 3 are not a repeat of phase 1
+
+The AdonisJS services need a tooling decision **and** a typing effort, and the
+typing is the larger half.
+
+**Tooling.** `@foadonis/openapi` (decorator-based) and `adonis-autoswagger`
+(route + comment scanning) both support Adonis 6, and atlas and persona both
+satisfy the peer ranges (`@adonisjs/core` ^6.18, lucid ^21.6, vine ^3.0,
+luxon ^3.6). Either is a new runtime dependency in two production API services.
+
+**The blocker is the same one pythia had, worse.** Serializers return
+`const data: any = {}`, so there is no type to generate from — and the shape is
+*conditional on options*:
+
+```ts
+if (options.includeTimestamps) { data.created_at = … }
+if (options.includeId)         { data.id = … }
+```
+
+One serializer therefore produces several shapes, the public one being a subset
+of the admin one. Fixing that is design work — a declared return type per
+serializer per context — not a mechanical annotation pass. It also touches
+serializers the admin surfaces depend on, so it is not scoped to the public API.
+
+**Recommended sequencing:**
+
+1. Type the serializers for the ~24 curated member endpoints, public context only, leaving the admin contexts as they are.
+2. Add the tooling and annotate.
+3. Contract-test with auth, which pythia's public surface did not need.
+4. persona last — same shape, smaller, and it benefits from whatever pattern atlas settles on.
+
+Phase 1 shipped without any of this, which was the point of doing it first.
+
 ## Phases
 
 | Phase | Work | Output |
