@@ -132,10 +132,74 @@ of the admin one. Fixing that is design work — a declared return type per
 serializer per context — not a mechanical annotation pass. It also touches
 serializers the admin surfaces depend on, so it is not scoped to the public API.
 
+### The tooling question, answered
+
+`@foadonis/openapi` **is** the Grape::Entity model, restored. It wraps
+`@martin.xyz/openapi-decorators`, whose surface is the familiar NestJS-style set,
+and it closes every gap that made the serializers a problem:
+
+| Need | What it provides |
+|---|---|
+| One declaration that is the type *and* the schema *and* the docs | `@ApiProperty()` / `@ApiPropertyOptional()` on an entity class |
+| Keep 176 admin + 23 management routes out of the spec | `@ApiExcludeController()` / `@ApiExcludeOperation()` |
+| Paths and methods | Discovered from the Adonis router automatically |
+| Request bodies | Generated from the VineJS validators already written |
+| Export for CI | `openapi.buildDocument()` is exposed as a service, so a small ace command writes the file — no need to boot an HTTP server and scrape `/api.yaml` |
+
+**What it does not do is serialize.** It documents. The serializer still builds
+the object; the entity class gives that object a *type*. Which is the part worth
+having: TypeScript then fails the build on a missing or misnamed field, where
+Grape::Entity only ever failed at runtime.
+
+### The shape it gives back
+
+An entity class replaces the untyped literal:
+
+```ts
+export class AccountEntity {
+  @ApiProperty({ description: 'Currency code.' })
+  declare currency: string
+
+  @ApiProperty({ description: 'Available balance — the mirror of your on-chain Safe.' })
+  declare balance_safe: string
+
+  @ApiProperty({ description: 'Reserved by resting orders and their fee reserve.' })
+  declare locked_safe: string
+
+  @ApiPropertyOptional({ description: 'On-chain balance of the linked wallet, when the scanner has seen it.' })
+  declare balance_eoa?: string
+}
+```
+
+and the serializer declares what it returns:
+
+```ts
+static async serialize(account: Account): Promise<AccountEntity> { … }
+```
+
+**The conditional-shape problem solves itself.** Today one serializer emits
+several shapes via `options.includeTimestamps` / `includeId` / and the rest, with
+the public one an accident of which flags were passed. As types that becomes
+`AccountEntity` and `AdminAccountEntity extends AccountEntity` — the public shape
+is a declared subset rather than a flag nobody can audit. That is Grape::Entity's
+`expose … if:` replaced by something the compiler checks.
+
+### What it costs
+
+- A runtime dependency in two production API services.
+- One entity class per exposed entity — roughly 25 across atlas and persona for the curated surface.
+- Decorators on the controllers for operations and responses.
+- A contract test per service, because documenting is not serialising and only a test proves the two agree.
+
+The alternative — hand-written descriptive types with a separate hand-written
+schema — costs the same authoring effort and keeps the two able to disagree.
+There is no version of this where the entities do not get written; the only
+question is whether writing them also produces the spec.
+
 **Recommended sequencing:**
 
-1. Type the serializers for the ~24 curated member endpoints, public context only, leaving the admin contexts as they are.
-2. Add the tooling and annotate.
+1. Install `@foadonis/openapi` in atlas and add the ace export command.
+2. Write entity classes for the ~24 curated member endpoints, public context only, and give each serializer a declared return type. Leave the admin contexts alone — they are excluded from the spec, so they can stay untyped until someone wants them typed for their own sake.
 3. Contract-test with auth, which pythia's public surface did not need.
 4. persona last — same shape, smaller, and it benefits from whatever pattern atlas settles on.
 
