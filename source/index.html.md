@@ -818,7 +818,7 @@ Unknown future states fall through to `closed`.
 | `determined` | The outcome is known; payout may still be in flight |
 | `settled` | Resolved and paid out |
 | `cancelled` | Cancelled |
-| `voided` | Voided — every position's collateral (and taker fee) refunded |
+| `voided` | Voided — every outcome share pays `0.50` USDC, and the taker fee is refunded (see [Voids and postponements](#voids-and-postponements)) |
 
 `?status=` filters on this published value, so filtering cannot be used to
 recover a state the payload withholds.
@@ -1913,11 +1913,26 @@ Every market has a scheduled resolution time (`resolveBy`). What happens from th
 
 1. **Operator report (the normal path).** At or after `resolveBy`, Calibri reports the outcome on-chain (`report → reportPayouts`). Your winning outcome token becomes redeemable for the full `1.00` USDC/share (see [Redeeming winnings](#redeeming-winnings)); the losing token for `0`. This is a single call per market and is what happens in virtually all cases.
 2. **Grace window → UMA escalation (≈ 7 days).** If Calibri has **not** reported by `resolveBy + grace window`, resolution becomes **permissionless**: *anyone* may call `escalateToUMA(questionId)` to push the question to **UMA's Optimistic Oracle**, which returns the *true* outcome trustlessly — so a market still settles to the correct result, and winners are paid, even if Calibri never acts. (The grace window is a configured value, currently **7 days**; the resolver contract bounds it to 1 hour–14 days. UMA escalation applies only on deployments with an Optimistic Oracle configured; without one, a market skips straight to the deadman void below.)
-3. **Deadman `forceVoid` → 50/50 (hard cap, ≈ 30 days).** As a last resort, once `resolveBy + grace window + UMA extension` has elapsed (a strictly-later hard cap, currently **30 days**), *anyone* may call `forceVoid(questionId)`. This resolves the market to an **equal `[1,1]` payout**: no winners, no losers — every position reclaims its collateral directly from the on-chain contracts.
+3. **Deadman `forceVoid` → 50/50 (hard cap, ≈ 30 days).** As a last resort, once `resolveBy + grace window + UMA extension` has elapsed (a strictly-later hard cap, currently **30 days**), *anyone* may call `forceVoid(questionId)`. This resolves the market to an **equal `[1,1]` payout**: every YES and every NO share redeems for `0.50` USDC, directly from the on-chain contracts.
 
-A **voided** market (whether admin- or deadman-voided) returns every position's collateral. Because each step is permissionless and enforced on-chain, your funds are always recoverable: you either get paid the correct outcome (operator or UMA), or — once the deadman cap elapses — you reclaim your collateral straight from the contracts. This is the liveness guarantee that makes the model genuinely self-custodial.
+A **voided** market (whether admin- or deadman-voided) pays `0.50` per share on both sides — see [Voids and postponements](#voids-and-postponements) for why that is not a refund of what you paid. Because each step is permissionless and enforced on-chain, your funds are never frozen: you either get paid the correct outcome (operator or UMA), or — once the deadman cap elapses — you redeem the `0.50` per share straight from the contracts. This is the liveness guarantee that makes the model genuinely self-custodial.
 
 <aside class="notice">These windows (7-day grace, 30-day hard cap) are the resolver's configured defaults and may differ per deployment.</aside>
+
+## Voids and postponements
+
+A market is **voided** when its question can no longer be answered — the fixture is abandoned, the event is cancelled, or nobody reported an outcome before the [deadman cap](#resolution-uma-the-deadman-switch) elapsed. A void is the same whichever way it happens:
+
+- **Every share pays `0.50` USDC, YES and NO alike.** The on-chain payout vector is `[1,1]`, and the off-chain ledger pays the same figure from the market's escrow.
+- **The taker fee on every matched trade is refunded.**
+- **Resting (unmatched) orders are cancelled** and their locked collateral released in full — they never became positions.
+- **Self-custodial holders redeem** the `0.50` per share themselves, exactly like a win (see [Redeeming winnings](#redeeming-winnings)).
+
+<aside class="warning">
+A void is <strong>not</strong> a refund of what you paid. If you bought YES at <code>0.20</code> you receive <code>0.50</code> per share; if you bought at <code>0.90</code> you receive <code>0.50</code>. The outcome tokens carry no record of purchase price — the chain can only pay one figure per outcome — and once shares have changed hands on the book there is no single "stake" to return. Price in cancellation risk when you buy far from <code>0.50</code>.
+</aside>
+
+**Postponed, not cancelled.** When a fixture is delayed rather than abandoned, Calibri can **reschedule** the market instead of voiding it: trading reopens, every position stays exactly as traded, and the close moves to the new fixture time. Open orders were cancelled when the market first closed, so re-place any you still want. A reschedule is bounded by the on-chain clock: the new close must fall no later than **7 days after the market's original `resolveBy`**, because past that point [UMA escalation](#resolution-uma-the-deadman-switch) is open to anyone. A fixture pushed further out than that is voided at `0.50` per share.
 
 ## Worked example: a trade end-to-end
 
@@ -2031,7 +2046,7 @@ curl https://calibri.io/api/v2/pythia/orders/305 -b cookies.txt           # orde
 curl https://calibri.io/api/v2/atlas/account/contracts -b cookies.txt  # your positions
 ```
 
-**Step 8 — When the event resolves, redeem.** Your winning shares are now worth the full `1.00` USDC each (no redemption fee — the fee was taken at trade time), but are **not** auto-paid. Sign a `redeemPositions` Safe tx and relay it (see [Redeeming winnings](#redeeming-winnings)); the USDC lands in your Safe (`balance_safe`), ready to withdraw. If Calibri never resolves, recover your collateral via the [deadman switch](#resolution-uma-the-deadman-switch).
+**Step 8 — When the event resolves, redeem.** Your winning shares are now worth the full `1.00` USDC each (no redemption fee — the fee was taken at trade time), but are **not** auto-paid. Sign a `redeemPositions` Safe tx and relay it (see [Redeeming winnings](#redeeming-winnings)); the USDC lands in your Safe (`balance_safe`), ready to withdraw. If Calibri never resolves, the [deadman switch](#resolution-uma-the-deadman-switch) voids the market and each share redeems for `0.50`.
 
 # Public
 
@@ -2325,7 +2340,7 @@ Two rewards are funded from the taker fee, each a percentage of it (operator-set
 - **Maker rebate** — when your **resting** order is filled (you provided liquidity), you earn a share of the taker's fee.
 - **Referral reward** — when a member you referred trades **as the taker**, you (the referrer) earn a share of their fee.
 
-Rewards **accrue as you trade** (a `pending` record is written; no money moves for the reward at trade time) and are paid out on a **daily sweep, independent of market settlement**. Watch the balance accrue live via [Pending rewards](#pending-rewards); payouts are made on-chain to your Safe. If a market is **voided**, your stake and taker fee are fully refunded; still-pending rewards are removed, but rewards already paid are **not** clawed back.
+Rewards **accrue as you trade** (a `pending` record is written; no money moves for the reward at trade time) and are paid out on a **daily sweep, independent of market settlement**. Watch the balance accrue live via [Pending rewards](#pending-rewards); payouts are made on-chain to your Safe. If a market is **voided**, your taker fee is refunded and each share pays `0.50` (see [Voids and postponements](#voids-and-postponements)); still-pending rewards are removed, but rewards already paid are **not** clawed back.
 
 # Websocket
 
@@ -2717,7 +2732,7 @@ These figures track the pool that collateralises your orders — the off-chain m
 3. **Partial Fill** - Each partial fill keeps the matched collateral locked against the new contract
 4. **Order Rejection** - Collateral unlock if order validation fails after initial lock
 5. **Redemption** - USDC returns to your Safe after you [redeem](#redeeming-winnings) a winning position, and the mirror is credited
-6. **Void** - A voided market returns collateral and refunds the taker fee
+6. **Void** - A voided market pays `0.50` per share on both outcomes and refunds the taker fee
 
 <aside class="warning">
 Settlement does <strong>not</strong> credit a winner automatically. On-chain resolution only makes the winning outcome token redeemable — the balance moves when <strong>you redeem</strong>. Do not wait on a balance event at resolution time.
