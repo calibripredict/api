@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 110" width="220" height="110">
+  <path d="M8,100 C58,100 62,18 92,18 C122,18 128,100 176,100 Z" fill="#5a8ae6" opacity="0.9"></path>
+  <path d="M48,100 C96,100 102,42 128,42 C154,42 160,100 212,100 Z" fill="#ffd700" opacity="0.8"></path>
+  <line x1="98" y1="6" x2="98" y2="104" stroke="#fbfbf9" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"></line>
+  <line x1="4" y1="100" x2="216" y2="100" stroke="#fbfbf9" stroke-width="2.5" stroke-linecap="round"></line>
+</svg>
