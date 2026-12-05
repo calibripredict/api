@@ -17,7 +17,7 @@ code_clipboard: true
 
 # Introduction
 
-Welcome to the Calibri API Documentation. Calibri is a **binary prediction-market exchange**: each market resolves to one of two outcomes, **YES** or **NO**, and prices are probabilities between `0.01` and `0.99` where **YES + NO = 1.00**. You trade outcome shares on a single combined order book; at settlement the winning side pays the full `1.00` per share and the losing side `0.00`. The platform fee is charged **once, at trade time** — settlement (and on-chain redemption) pay the full `1.00` per winning share, with no further fee.
+Welcome to the Calibri API Documentation. Calibri is a **binary prediction-market exchange**: each market resolves to one of two outcomes, **YES** or **NO**, and prices are probabilities between `0.01` and `0.99` where **YES + NO = 1.00**. You trade outcome contracts on a single combined order book; at settlement the winning side pays the full `1.00` per contract and the losing side `0.00`. The platform fee is charged **once, at trade time** — settlement (and on-chain redemption) pay the full `1.00` per winning contract, with no further fee.
 
 The data model is **events → markets → contracts**: an *event* is the real-world question, a *market* is its tradable YES/NO book, and a matched buy/sell becomes a *contract* held to settlement.
 
@@ -563,7 +563,7 @@ Email-verification flow. `generate_code` (re)sends the verification code to the 
 Calibri's prediction-market endpoints. The model is **events → markets → contracts**:
 
 - An **event** is the real-world question (e.g. *"Will X happen by date Y?"*) and carries one or more markets.
-- A **market** is the tradable book for one binary outcome pair (**YES / NO**). Prices are probabilities in `[0.01, 0.99]`; **YES + NO = 1.00**. Volume is denominated in *shares*; each winning share settles to the full `1.00` of the quote currency (USDC), each losing share to `0.00`. The platform fee is taken once at trade time, not at settlement.
+- A **market** is the tradable book for one binary outcome pair (**YES / NO**). Prices are probabilities in `[0.01, 0.99]`; **YES + NO = 1.00**. Volume is denominated in *contracts*; each winning contract settles to the full `1.00` of the quote currency (USDC), each losing contract to `0.00`. The platform fee is taken once at trade time, not at settlement.
 - A **contract** is a matched position (a YES holder vs a NO holder) held until the event resolves.
 
 **Maker rebate:** the resting (maker) side of a matched trade earns a rebate — a percentage of the taker fee — credited automatically at settlement.
@@ -602,7 +602,7 @@ Every order on Calibri is self-custodial. In summary:
 | **Order collateral** | Locks `locked_safe` — the mirror of your on-chain Safe USDC — plus a [taker-fee reserve](#the-fee-is-reserved-when-you-place-not-when-you-fill) |
 | **Contracts** | Each leg is stamped `custody: "self"`; `settlement_status` carries the on-chain mint badge |
 | **Settlement** | On-chain: a complete set of outcome tokens is minted from the collateral both legs provide |
-| **Wins / payout** | **Not auto-paid** — you [redeem winnings](#redeeming-winnings) yourself; USDC lands in your Safe, then you move it out whenever you like |
+| **Wins / payout** | **Not auto-paid** — you [redeem payouts](#redeeming-payouts) yourself; USDC lands in your Safe, then you move it out whenever you like |
 | **Fees** | Taker fee at trade time, pulled on-chain from your Safe at settlement. No settlement or redemption fee |
 | **Gas** | None for you — the operator relays every Safe transaction (deploy, approvals, settlement, redeem) and pays the gas; you only ever sign |
 
@@ -818,7 +818,7 @@ Unknown future states fall through to `closed`.
 | `determined` | The outcome is known; payout may still be in flight |
 | `settled` | Resolved and paid out |
 | `cancelled` | Cancelled |
-| `voided` | Voided — every outcome share pays `0.50` USDC, and the taker fee is refunded (see [Voids and postponements](#voids-and-postponements)) |
+| `voided` | Voided — every outcome contract pays `0.50` USDC, and the taker fee is refunded (see [Voids and postponements](#voids-and-postponements)) |
 
 `?status=` filters on this published value, so filtering cannot be used to
 recover a state the payload withholds.
@@ -938,7 +938,7 @@ The public trade tape — recently matched contracts (each a YES/NO pairing at a
 
 ### Description
 
-Rolling 24h ticker for one market. `buy`/`sell` are best bid/ask; `open`/`last`/`high`/`low` are prices over the window; `vol` is share volume, `amount` the quote-currency volume, `avg_price` the VWAP. 404 `public.market.doesnt_exist` for an unknown market. See the [TickerEntry](#tickerentry) model.
+Rolling 24h ticker for one market. `buy`/`sell` are best bid/ask; `open`/`last`/`high`/`low` are prices over the window; `vol` is contract volume, `amount` the quote-currency volume, `avg_price` the VWAP. 404 `public.market.doesnt_exist` for an unknown market. See the [TickerEntry](#tickerentry) model.
 
 ## <span class="request-type__get">GET</span> All tickers
 
@@ -1316,13 +1316,13 @@ Cancels a resting order and releases its locked collateral — and any unconsume
 
 ### Description
 
-Your matched positions. Each contract shows the market, your side (YES/NO), share count, `funds_spent`, `taker_fee_amount`, and — once the event resolves — the settled `state` (`settled_yes` / `settled_no` / `voided`) and `settled_at`. You can only view contracts you are a party to. This endpoint is paginated (see [Pagination](#pagination)).
+Your matched positions. Each contract shows the market, your side (YES/NO), contract count, `funds_spent`, `taker_fee_amount`, and — once the event resolves — the settled `state` (`settled_yes` / `settled_no` / `voided`) and `settled_at`. You can only view contracts you are a party to. This endpoint is paginated (see [Pagination](#pagination)).
 
 Filter with `state` (`active` / `settled_yes` / `settled_no` / `voided`, the shorthand `settled`, or a comma list), `market_id`, `order_id`, `page`, `limit`.
 
 `custody` is `"self"` on every leg — it is stamped server-side from your session, never from a request field. `settlement_status` is the **on-chain mint badge**: `pending` → `confirmed`, or `reversed` if the market is voided. `settlement_status_raw` is the internal state-machine value.
 
-A winning contract settles to the **full `1.00` per share**; the platform fee (`taker_fee_amount`) was already taken at trade time. Winnings are **not** credited automatically — you [redeem](#redeeming-winnings) them yourself.
+A winning contract settles to the **full `1.00` per contract**; the platform fee (`taker_fee_amount`) was already taken at trade time. Payouts are **not** credited automatically — you [redeem](#redeeming-payouts) them yourself.
 
 ## <span class="request-type__get">GET</span> Pending rewards
 
@@ -1431,12 +1431,12 @@ an on-chain escalation ladder that releases your funds if it never does. See
 5. **Build and sign an EIP-712 order** (the CTF Exchange `Order` struct — see below): `maker` = your Safe, `signer` = your EOA (or the Safe itself for a passkey wallet), and the `signature_type` the config gave you.
 6. **Submit the signed order** via [Place signed order](#place-signed-order). Calibri fully validates it server-side, then places it on the book.
 7. **Matching and settlement happen on-chain.** When your order matches, a complete set of outcome tokens is minted from the collateral both legs provide. Funds move only via the Conditional Tokens contracts.
-8. **Redeem your winnings yourself.** When the event resolves, your winning shares become redeemable but are **not** auto-paid. Sign a `redeemPositions` call and relay it (gaslessly) — USDC lands back in your Safe. See [Redeeming winnings](#redeeming-winnings).
+8. **Redeem your payouts yourself.** When the event resolves, your winning contracts become redeemable but are **not** auto-paid. Sign a `redeemPositions` call and relay it (gaslessly) — USDC lands back in your Safe. See [Redeeming payouts](#redeeming-payouts).
 9. **Move funds out whenever you like** — a Safe `USDC.transfer` you sign. No permission required from Calibri. See [Withdrawing](#withdrawing).
 
 ### The Safe
 
-Every member trades through a **1-of-1 [Gnosis Safe](https://safe.global)**. The Safe holds your USDC on-chain, is the `maker` on your signed orders, and is the destination for both funding and redeemed winnings.
+Every member trades through a **1-of-1 [Gnosis Safe](https://safe.global)**. The Safe holds your USDC on-chain, is the `maker` on your signed orders, and is the destination for both funding and redeemed payouts.
 
 - **Ownership.** The Safe is owned either by your **wallet EOA** (which then signs) or, for a passkey wallet, by a **WebAuthn signer contract** derived from your credential. That choice determines your [signature type](#signature-types); `ctf-config` reports both, so you never infer it.
 - **Deployment & registration (one-time, gasless).** The first time you resolve your CTF config, Calibri's operator **deploys your Safe for you** and pays the gas (idempotent — repeated calls return the same address). It is then registered so the on-chain watcher can map Safe transfers back to your account. Your Safe address is returned as `proxy_address`, its owner as `owner_address`.
@@ -1558,7 +1558,7 @@ Member-level funding config — the **same body as [CTF config](#ctf-config) min
 **Gasless relay for any Safe transaction** — the operator executes `Safe.execTransaction` and pays the gas; you only sign. This one endpoint backs all three self-custody actions that move Safe funds:
 
 - **Safe setup** — the `approve` / `setApprovalForAll` calls from `ctf-config`'s `safe_setup` (one-time).
-- **[Redeeming winnings](#redeeming-winnings)** — a `redeemPositions` call against the Conditional Tokens contract.
+- **[Redeeming payouts](#redeeming-payouts)** — a `redeemPositions` call against the Conditional Tokens contract.
 - **Withdrawing** — a `USDC.transfer(to, amount)` out of the Safe.
 
 You sign the payload as a **Safe `SafeTx` (EIP-712)** with your wallet EOA. The domain is `{ verifyingContract: <your Safe address>, chainId }` (name/version omitted); the typed struct is:
@@ -1802,7 +1802,7 @@ right one in `signature_type`, so you never have to infer it.
 For <code>POLY_1271</code> the exchange performs <strong>no address derivation</strong> — it requires <code>signer == maker</code>, that <code>maker</code> has code, and that <code>isValidSignatureNow(maker, hash, sig)</code> passes. That is what allows a <em>contract</em> to own the Safe. A passkey order sent as type <code>2</code> can never work: that path recovers an ECDSA key which does not exist.
 </aside>
 
-**Amounts / units (6-decimal).** USDC and the CTF outcome tokens are **both** 6-decimal. 1 share = 1 outcome token = `1e6` base units. With `legPrice` = your order's **own** side price (a NO order signs the NO price, not `1 − yes`):
+**Amounts / units (6-decimal).** USDC and the CTF outcome tokens are **both** 6-decimal. 1 contract = 1 outcome token = `1e6` base units. With `legPrice` = your order's **own** side price (a NO order signs the NO price, not `1 − yes`):
 
 - `taker_amount == round(volume × 1e6)`
 - `maker_amount == round(legPrice × volume × 1e6)`
@@ -1830,7 +1830,7 @@ unverified.
 | market       | string | Market id                                               | Yes      |
 | side         | string | `yes` or `no`                                           | Yes      |
 | ord_type     | string | `limit` or `market`                                     | Yes      |
-| volume       | string | Number of shares                                        | Yes      |
+| volume       | string | Number of contracts                                        | Yes      |
 | price        | string | Limit price `0.01`–`0.99`                               | Yes      |
 | post_only    | boolean | Reject if the order would take liquidity               | No       |
 | signed_order | object | The EIP-712-signed `Order` (fields above)               | Yes      |
@@ -1856,18 +1856,18 @@ Calibri's on-chain watcher detects the transfer and credits your **`balance_safe
 Orders match and settle **entirely on-chain** via three contracts:
 
 - **CTF Exchange** (`exchange_address` from `ctf-config`) — settles a match with `matchOrders`, **minting a complete set** of outcome tokens from the collateral both legs provide (both legs are BUYs). `matchOrders` is operator-only: Calibri submits the transaction and pays the gas, but it can only submit orders both parties have signed.
-- **Gnosis Conditional Tokens** — your YES/NO positions are **ERC-1155 outcome shares** minted at settlement. A complete YES + NO set is always worth `1.00` USDC.
-- **CalibriResolver** — at event resolution Calibri reports the outcome on-chain; the winning outcome token becomes redeemable for the **full `1.00` USDC per share**, the losing token for `0.00`. There is **no redemption fee** — the platform fee was already taken at trade time, pulled on-chain from the taker's Safe at settlement.
+- **Gnosis Conditional Tokens** — your YES/NO positions are **ERC-1155 outcome tokens** minted at settlement. A complete YES + NO set is always worth `1.00` USDC.
+- **CalibriResolver** — at event resolution Calibri reports the outcome on-chain; the winning outcome token becomes redeemable for the **full `1.00` USDC per contract**, the losing token for `0.00`. There is **no redemption fee** — the platform fee was already taken at trade time, pulled on-chain from the taker's Safe at settlement.
 
-Because settlement is on-chain, an order only fills when its on-chain transaction succeeds — there is no off-chain promise of backing. **Your winnings are not credited automatically** — once the market resolves you redeem them yourself (next section).
+Because settlement is on-chain, an order only fills when its on-chain transaction succeeds — there is no off-chain promise of backing. **Your payouts are not credited automatically** — once the market resolves you redeem them yourself (next section).
 
-## Redeeming winnings
+## Redeeming payouts
 
 This is the step people most often miss. **Winners are not auto-paid.** On-chain resolution only makes your winning outcome token *redeemable*; you must claim it yourself. The claim is gasless — you sign, the operator executes and pays the gas.
 
 **The win lifecycle:**
 
-1. **Market resolves on-chain.** Calibri reports the outcome via `CalibriResolver`. Your winning outcome token is now redeemable for `1.00` USDC/share (full amount, no fee); the losing token is worth `0`.
+1. **Market resolves on-chain.** Calibri reports the outcome via `CalibriResolver`. Your winning outcome token is now redeemable for `1.00` USDC/contract (full amount, no fee); the losing token is worth `0`.
 2. **You redeem.** Build a `redeemPositions` call, sign it as a Safe `SafeTx`, and relay it via [Relay Safe transaction](#relay-safe-transaction). The operator executes it and pays the gas.
 3. **USDC lands in your Safe** and is mirrored to your off-chain `balance_safe`.
 4. **You withdraw** from the Safe whenever you like (next section).
@@ -1883,7 +1883,7 @@ redeemPositions(
 )
 ```
 
-`indexSets = [1, 2]` redeems both sides the Safe holds for the condition at once: the winning side pays out its `1.00`/share, the losing side pays `0`. ABI-encode this as the `data` and relay it as a Safe `USDC`-collateral redemption:
+`indexSets = [1, 2]` redeems both sides the Safe holds for the condition at once: the winning side pays out its `1.00`/contract, the losing side pays `0`. ABI-encode this as the `data` and relay it as a Safe `USDC`-collateral redemption:
 
 ```shell
 curl -X POST https://calibri.io/api/v2/atlas/account/wallet/relay \
@@ -1911,11 +1911,11 @@ Only your **available (`balance_safe`)** funds are freely withdrawable. Collater
 
 Every market has a scheduled resolution time (`resolveBy`). What happens from there is a **permissionless escalation ladder** enforced by `CalibriResolver` — the one thing you trust Calibri for is reporting the **correct outcome on time**, and that trust is bounded at every step.
 
-1. **Operator report (the normal path).** At or after `resolveBy`, Calibri reports the outcome on-chain (`report → reportPayouts`). Your winning outcome token becomes redeemable for the full `1.00` USDC/share (see [Redeeming winnings](#redeeming-winnings)); the losing token for `0`. This is a single call per market and is what happens in virtually all cases.
+1. **Operator report (the normal path).** At or after `resolveBy`, Calibri reports the outcome on-chain (`report → reportPayouts`). Your winning outcome token becomes redeemable for the full `1.00` USDC/contract (see [Redeeming payouts](#redeeming-payouts)); the losing token for `0`. This is a single call per market and is what happens in virtually all cases.
 2. **Grace window → UMA escalation (≈ 7 days).** If Calibri has **not** reported by `resolveBy + grace window`, resolution becomes **permissionless**: *anyone* may call `escalateToUMA(questionId)` to push the question to **UMA's Optimistic Oracle**, which returns the *true* outcome trustlessly — so a market still settles to the correct result, and winners are paid, even if Calibri never acts. (The grace window is a configured value, currently **7 days**; the resolver contract bounds it to 1 hour–14 days. UMA escalation applies only on deployments with an Optimistic Oracle configured; without one, a market skips straight to the deadman void below.)
-3. **Deadman `forceVoid` → 50/50 (hard cap, ≈ 30 days).** As a last resort, once `resolveBy + grace window + UMA extension` has elapsed (a strictly-later hard cap, currently **30 days**), *anyone* may call `forceVoid(questionId)`. This resolves the market to an **equal `[1,1]` payout**: every YES and every NO share redeems for `0.50` USDC, directly from the on-chain contracts.
+3. **Deadman `forceVoid` → 50/50 (hard cap, ≈ 30 days).** As a last resort, once `resolveBy + grace window + UMA extension` has elapsed (a strictly-later hard cap, currently **30 days**), *anyone* may call `forceVoid(questionId)`. This resolves the market to an **equal `[1,1]` payout**: every YES and every NO contract redeems for `0.50` USDC, directly from the on-chain contracts.
 
-A **voided** market (whether admin- or deadman-voided) pays `0.50` per share on both sides — see [Voids and postponements](#voids-and-postponements) for why that is not a refund of what you paid. Because each step is permissionless and enforced on-chain, your funds are never frozen: you either get paid the correct outcome (operator or UMA), or — once the deadman cap elapses — you redeem the `0.50` per share straight from the contracts. This is the liveness guarantee that makes the model genuinely self-custodial.
+A **voided** market (whether admin- or deadman-voided) pays `0.50` per contract on both sides — see [Voids and postponements](#voids-and-postponements) for why that is not a refund of what you paid. Because each step is permissionless and enforced on-chain, your funds are never frozen: you either get paid the correct outcome (operator or UMA), or — once the deadman cap elapses — you redeem the `0.50` per contract straight from the contracts. This is the liveness guarantee that makes the model genuinely self-custodial.
 
 <aside class="notice">These windows (7-day grace, 30-day hard cap) are the resolver's configured defaults and may differ per deployment.</aside>
 
@@ -1923,20 +1923,20 @@ A **voided** market (whether admin- or deadman-voided) pays `0.50` per share on 
 
 A market is **voided** when its question can no longer be answered — the fixture is abandoned, the event is cancelled, or nobody reported an outcome before the [deadman cap](#resolution-uma-the-deadman-switch) elapsed. A void is the same whichever way it happens:
 
-- **Every share pays `0.50` USDC, YES and NO alike.** The on-chain payout vector is `[1,1]`, and the off-chain ledger pays the same figure from the market's escrow.
+- **Every contract pays `0.50` USDC, YES and NO alike.** The on-chain payout vector is `[1,1]`, and the off-chain ledger pays the same figure from the market's escrow.
 - **The taker fee on every matched trade is refunded.**
 - **Resting (unmatched) orders are cancelled** and their locked collateral released in full — they never became positions.
-- **Self-custodial holders redeem** the `0.50` per share themselves, exactly like a win (see [Redeeming winnings](#redeeming-winnings)).
+- **Self-custodial holders redeem** the `0.50` per contract themselves, exactly like a win (see [Redeeming payouts](#redeeming-payouts)).
 
 <aside class="warning">
-A void is <strong>not</strong> a refund of what you paid. If you bought YES at <code>0.20</code> you receive <code>0.50</code> per share; if you bought at <code>0.90</code> you receive <code>0.50</code>. The outcome tokens carry no record of purchase price — the chain can only pay one figure per outcome — and once shares have changed hands on the book there is no single "stake" to return. Price in cancellation risk when you buy far from <code>0.50</code>.
+A void is <strong>not</strong> a refund of what you paid. If you bought YES at <code>0.20</code> you receive <code>0.50</code> per contract; if you bought at <code>0.90</code> you receive <code>0.50</code>. The outcome tokens carry no record of purchase price — the chain can only pay one figure per outcome — and once contracts have changed hands on the book there is no single purchase price to return. Price in cancellation risk when you buy far from <code>0.50</code>.
 </aside>
 
-**Postponed, not cancelled.** When a fixture is delayed rather than abandoned, Calibri can **reschedule** the market instead of voiding it: trading reopens, every position stays exactly as traded, and the close moves to the new fixture time. Open orders were cancelled when the market first closed, so re-place any you still want. A reschedule is bounded by the on-chain clock: the new close must fall no later than **7 days after the market's original `resolveBy`**, because past that point [UMA escalation](#resolution-uma-the-deadman-switch) is open to anyone. A fixture pushed further out than that is voided at `0.50` per share.
+**Postponed, not cancelled.** When a fixture is delayed rather than abandoned, Calibri can **reschedule** the market instead of voiding it: trading reopens, every position stays exactly as traded, and the close moves to the new fixture time. Open orders were cancelled when the market first closed, so re-place any you still want. A reschedule is bounded by the on-chain clock: the new close must fall no later than **7 days after the market's original `resolveBy`**, because past that point [UMA escalation](#resolution-uma-the-deadman-switch) is open to anyone. A fixture pushed further out than that is voided at `0.50` per contract.
 
 ## Worked example: a trade end-to-end
 
-A complete walk-through — buy **100 YES shares at 0.60** on market `12` from a self-custody wallet. Replace addresses, ids, and amounts with your own.
+A complete walk-through — buy **100 YES contracts at 0.60** on market `12` from a self-custody wallet. Replace addresses, ids, and amounts with your own.
 
 **Step 1 — Sign in with your wallet (SIWE).** Request a nonce, sign the EIP-4361 message with your wallet, and exchange it for a session cookie.
 
@@ -1985,7 +1985,7 @@ curl -X POST https://calibri.io/api/v2/atlas/account/wallet/relay \
 
 **Step 4 — Fund (one-time / top-up).** Send USDC on-chain to your `proxy_address`. Calibri's watcher credits your `balance_safe` — no API call needed.
 
-**Step 5 — Build and sign the EIP-712 order.** `maker` = your Safe, `signer` = your EOA. For a YES buy, use `yes_token_id`; amounts are 6-decimal USDC (`0.60 × 100 = 60` USDC collateral for `100` shares).
+**Step 5 — Build and sign the EIP-712 order.** `maker` = your Safe, `signer` = your EOA. For a YES buy, use `yes_token_id`; amounts are 6-decimal USDC (`0.60 × 100 = 60` USDC collateral for `100` contracts).
 
 ```javascript
 import { privateKeyToAccount } from 'viem/accounts'
@@ -1998,7 +1998,7 @@ const order = {
   taker:         '0x0000000000000000000000000000000000000000',
   tokenId:       BigInt(cfg.yes_token_id),                          // YES for a YES buy
   makerAmount:   60_000000n,                                        // 0.60 × 100, 6-dec USDC
-  takerAmount:   100_000000n,                                       // 100 shares, 6-dec
+  takerAmount:   100_000000n,                                       // 100 contracts, 6-dec
   expiration:    BigInt(Math.floor(Date.now()/1000) + 7*86400),
   nonce:         0n,
   feeRateBps:    0n,
@@ -2046,7 +2046,401 @@ curl https://calibri.io/api/v2/pythia/orders/305 -b cookies.txt           # orde
 curl https://calibri.io/api/v2/atlas/account/contracts -b cookies.txt  # your positions
 ```
 
-**Step 8 — When the event resolves, redeem.** Your winning shares are now worth the full `1.00` USDC each (no redemption fee — the fee was taken at trade time), but are **not** auto-paid. Sign a `redeemPositions` Safe tx and relay it (see [Redeeming winnings](#redeeming-winnings)); the USDC lands in your Safe (`balance_safe`), ready to withdraw. If Calibri never resolves, the [deadman switch](#resolution-uma-the-deadman-switch) voids the market and each share redeems for `0.50`.
+**Step 8 — When the event resolves, redeem.** Your winning contracts are now worth the full `1.00` USDC each (no redemption fee — the fee was taken at trade time), but are **not** auto-paid. Sign a `redeemPositions` Safe tx and relay it (see [Redeeming payouts](#redeeming-payouts)); the USDC lands in your Safe (`balance_safe`), ready to withdraw. If Calibri never resolves, the [deadman switch](#resolution-uma-the-deadman-switch) voids the market and each contract redeems for `0.50`.
+
+# Combos
+
+A **combo** is one position over two or more markets ("legs"). You pick a side on each leg, and the combo pays `1.00` USDC per contract only if **every** leg goes your way. Combos are not traded on an order book: you ask for a price, market makers answer within a short quote window, and you accept the best price by signing one order. The API names these objects `combinations` and the price requests `rfqs` (requests for quote); in the app they are called combos.
+
+**Units.** Every amount is a string in six-decimal base units: `1000000` = 1 USDC = 1 contract. Prices are on the same scale (`161549` = `0.161549`, a 16.15% chance).
+
+**The flow.**
+
+1. Read the rules and the markets that can be legs: [Combo rules](#combo-rules).
+2. Once per wallet, sign the opt-in batch: [Combo opt-in](#combo-opt-in).
+3. Ask for a price with your legs, `direction` and `amount`: [Ask for a combo price](#ask-for-a-combo-price). The price arrives when the quote window closes (`quote_window_ms`, 400 ms by default), on the `rfq` WebSocket stream and from [One combo request](#one-combo-request).
+4. Accept before `expires_at_ms` (`accept_window_ms`, 10 seconds by default) by signing `order_to_sign`: [Accept a combo price](#accept-a-combo-price).
+5. Follow the fill (`matched` → `mined` → `confirmed`). The contracts then show in [Your combo positions](#your-combo-positions).
+
+**The price.** `final_price` has the fee inside it. For each maker quote at price `p` on `s` contracts the fee is `floor(s × fee_rate × p × (1 − p))` with `fee_rate` = `0.05`; only the member pays it, makers pay nothing. A buy of `amount` USDC buys `amount ÷ final_price` contracts, and `returns` (the contracts) is what the combo pays if every leg wins. A sell (cash-out) receives `contracts × (p − fee per contract)`. When makers offer less than you asked for, you pay `member_usdc`, which is less than `amount`.
+
+**How a combo resolves.** As soon as one leg resolves against your side, the combo pays `0`. When every leg has resolved your way, it pays `1.00` per contract. A void leg pays half, so it halves the combo's payout; two void legs quarter it. In general a combo pays the product of its legs' payouts (each leg's `payout` is `numerator / denominator`).
+
+<aside class="notice">
+Combo requests can be turned off per deployment. While they are, every route here except positions, activity and the holder exits (redeem, compress, merge, collect) answers <code>404 combinations.disabled</code>. Holders can always exit.
+</aside>
+
+## <span class="request-type__get">GET</span> Combo rules
+
+`GET /api/v2/atlas/public/combinations/eligible`<br/>
+`GET /api/v2/atlas/public/combinations/eligible?event_id={id}`
+
+> Response
+
+```json
+{
+  "enabled": true,
+  "label": "Combo",
+  "min_legs": 2,
+  "max_legs": 50,
+  "min_stake": "1000000",
+  "max_stake": "1000000000",
+  "session_stake_cap": "1000000000",
+  "quote_window_ms": 400,
+  "accept_window_ms": 10000,
+  "fee_rate": "50000",
+  "max_buy_quote_price": "909090",
+  "requests_per_minute": 15,
+  "markets": [
+    { "market_id": 101, "event_id": 12, "title": "Will X happen?", "combo_status": "enabled" }
+  ]
+}
+```
+
+### Description
+
+Public, no session. The limits a slip needs before it asks for a price, and the markets that can be legs right now: enabled for combos, active, registered on-chain and not past their close. Cacheable for 5 seconds. `event_id` narrows `markets` to one event.
+
+| Field | Meaning |
+| ----- | ------- |
+| `min_legs` / `max_legs` | Legs per combo. A buy needs at least 2 |
+| `min_stake` / `max_stake` | Smallest and largest buy `amount` in USDC base units (`max_stake` also caps a sell, in contracts) |
+| `session_stake_cap` | Largest accept a [session key](#session-trading-keys) may sign; above it, sign with the passkey |
+| `quote_window_ms` | How long makers have to answer a request |
+| `accept_window_ms` | How long you have to accept a price |
+| `fee_rate` | The fee rate, on the six-decimal scale (`50000` = `0.05`) |
+| `max_buy_quote_price` | The highest maker price accepted when you buy |
+| `requests_per_minute` | Price requests allowed per rolling minute |
+
+## <span class="request-type__get">GET</span> One combo
+
+`GET /api/v2/atlas/public/combinations/{combo_key}`
+
+> Response
+
+```json
+{
+  "combo_key": "0x4f1c…",
+  "market_id": 9001,
+  "leg_count": 2,
+  "legs": [
+    { "market_id": 101, "side": "yes", "title": "Will X happen?", "event_id": 12, "state": "settled", "close_at": "2026-12-06T18:00:00.000Z", "price": null, "shown_price": null, "payout": { "numerator": "1", "denominator": "1" } },
+    { "market_id": 102, "side": "no", "title": "Will Y happen?", "event_id": 14, "state": "active", "close_at": "2026-12-07T18:00:00.000Z", "price": "470000", "shown_price": null, "payout": null }
+  ],
+  "state": "active",
+  "payout": null
+}
+```
+
+### Description
+
+Public, no session. One combo by its `combo_key`, with its legs, each leg's state and recorded `payout` for the chosen side, the state of the combo's own market, and once it has settled the ratio it paid (`payout.yes_numerator / payout.yes_denominator`). A leg's `price` is its market's last price for the chosen side. 404 `combination.not_found`.
+
+## <span class="request-type__post">POST</span> Combo opt-in
+
+`POST /api/v2/atlas/account/combinations/opt-in`
+
+> Response
+
+```json
+{
+  "opted_in": false,
+  "safe": "0x0dece7d83f8d47cd8dd8278c0f22c361c58577bd",
+  "nonce": "14",
+  "calls": [{ "to": "0x…", "data": "0x…", "operation": 1, "nonce": "14", "hash": "0x…" }],
+  "explains": ["handler", "usdc_approval", "token_approval"]
+}
+```
+
+### Description
+
+Builds the one-time Safe transaction that lets your wallet trade combos. It holds only the steps your Safe still needs, named in `explains`:
+
+| `explains` | What it does |
+| ---------- | ------------ |
+| `handler` | Moves the Safe to the fallback handler that lets your trading key approve combo orders as well as single-market orders. Existing session keys keep working |
+| `usdc_approval` | Lets the combo settlement contract take USDC when you accept a buy, in the same transaction as the purchase |
+| `token_approval` | Lets the settlement contract move your combo contracts when you accept a cash-out |
+
+Sign the returned call with your passkey and relay it through [Relay Safe transaction](#relay-safe-transaction). Nothing moves until you relay it. When the Safe is already opted in the answer is `opted_in: true` with no calls.
+
+| Code | Meaning |
+| ---- | ------- |
+| 409 | `wallet.deposit_required` / `wallet.deploying` (no first deposit yet, or the Safe is still deploying) |
+| 422 | `wallet.modified` (your wallet is under review) |
+| 503 | `wallet.state_pending` (an earlier relay is not final yet; retry) |
+
+## <span class="request-type__post">POST</span> Ask for a combo price
+
+`POST /api/v2/atlas/account/combinations/rfqs`
+
+> Body
+
+```json
+{
+  "legs": [
+    { "market_id": 101, "side": "yes" },
+    { "market_id": 102, "side": "yes" },
+    { "market_id": 103, "side": "no" }
+  ],
+  "direction": "buy",
+  "amount": "10000000"
+}
+```
+
+> Response (201)
+
+```json
+{
+  "id": "0x9a3e…",
+  "status": "open",
+  "direction": "buy",
+  "amount": "10000000",
+  "combo_key": "0x4f1c…",
+  "market_id": null,
+  "legs": [
+    { "market_id": 101, "side": "yes", "title": "Will X happen?", "event_id": 12, "state": "active", "close_at": "2026-12-06T18:00:00.000Z", "price": "620000", "shown_price": null, "payout": null }
+  ],
+  "final_price": null,
+  "shares": null,
+  "member_usdc": null,
+  "fee": null,
+  "returns": null,
+  "estimated_price": "157728",
+  "created_at_ms": 1765000000000,
+  "window_closes_at_ms": 1765000000400,
+  "expires_at_ms": null,
+  "order_to_sign": null,
+  "fill": null,
+  "failure": null
+}
+```
+
+### Description
+
+Asks makers for a price on your legs. One market may appear once, on either side.
+
+| Field | Type | Description | Required |
+| ----- | ---- | ----------- | -------- |
+| legs | array | 1 to `max_legs` `{market_id, side}`, `side` `yes` or `no`. A buy needs at least 2 | Yes |
+| direction | string | `buy`, or `sell` to cash out a combo you hold | Yes |
+| amount | string | Base units: USDC to spend for a buy, contracts to sell for a sell | Yes |
+
+The answer is the request in status `open`. `estimated_price` is the product of the legs' last prices, before any quote and without the fee. The price arrives when the window closes: an `rfq.closed` frame on the `rfq` WebSocket stream, or read [One combo request](#one-combo-request). A sell's legs are those of the combo you hold; once one of its legs has resolved, [compress](#combo-holder-exits) that leg out first and sell the smaller combo.
+
+| Code | Meaning |
+| ---- | ------- |
+| 409 | `combination.not_opted_in` (sign the [opt-in](#combo-opt-in) first) |
+| 422 | `combination.too_many_legs`, `combination.too_few_legs`, `combination.legs_duplicate`, `combination.leg_not_eligible` (`legs` lists them), `combination.legs_conflict` (two legs that cannot both win; `legs` is the pair), `rfq.amount_invalid`, `rfq.amount_too_small`, `rfq.amount_too_large`, `rfq.insufficient_balance`, `rfq.insufficient_position`, `wallet.modified` |
+| 429 | `rfq.limit` (`requests_per_minute`, with `Retry-After`), `rfq.too_many_open` |
+| 503 | `rfq.unavailable`, `combination.fee_mismatch` |
+
+## <span class="request-type__get">GET</span> One combo request
+
+`GET /api/v2/atlas/account/combinations/rfqs/{id}`<br/>
+`GET /api/v2/atlas/account/combinations/rfqs?status={status}&page=1&limit=25`
+
+> Response (quoted)
+
+```json
+{
+  "id": "0x9a3e…",
+  "status": "quoted",
+  "direction": "buy",
+  "amount": "10000000",
+  "combo_key": "0x4f1c…",
+  "market_id": 9001,
+  "legs": [
+    { "market_id": 101, "side": "yes", "title": "Will X happen?", "event_id": 12, "state": "active", "close_at": "2026-12-06T18:00:00.000Z", "price": "620000", "shown_price": "624966", "payout": null },
+    { "market_id": 102, "side": "yes", "title": "Will Y happen?", "event_id": 14, "state": "active", "close_at": "2026-12-07T18:00:00.000Z", "price": "530000", "shown_price": "534245", "payout": null },
+    { "market_id": 103, "side": "no", "title": "Will Z happen?", "event_id": 15, "state": "active", "close_at": "2026-12-07T20:00:00.000Z", "price": "480000", "shown_price": "483845", "payout": null }
+  ],
+  "final_price": "161549",
+  "shares": "61900819",
+  "member_usdc": "9999999",
+  "fee": "405372",
+  "returns": "61900819",
+  "estimated_price": "157728",
+  "created_at_ms": 1765000000000,
+  "window_closes_at_ms": 1765000000400,
+  "expires_at_ms": 1765000010450,
+  "order_to_sign": {
+    "domain": { "name": "Calibri Combinations", "version": "1", "chainId": 137, "verifyingContract": "0x…" },
+    "types": { "Order": [
+      { "name": "rfqId", "type": "bytes32" }, { "name": "member", "type": "address" },
+      { "name": "comboKey", "type": "bytes32" }, { "name": "direction", "type": "uint8" },
+      { "name": "amount", "type": "uint256" }, { "name": "limit", "type": "uint256" },
+      { "name": "expiry", "type": "uint256" }, { "name": "nonce", "type": "uint256" }
+    ] },
+    "primaryType": "Order",
+    "message": { "rfqId": "0x9a3e…", "member": "0x0dec…", "comboKey": "0x4f1c…", "direction": 0, "amount": "10000000", "limit": "161549", "expiry": 1765000130, "nonce": "0x…" },
+    "order_hash": "0x…",
+    "session_digest": "0x…"
+  },
+  "fill": null,
+  "failure": null
+}
+```
+
+### Description
+
+One of your requests (404 `rfq.not_found` for one that is not yours), or your requests newest first, filtered by `status` and paginated in headers (see [Pagination](#pagination)).
+
+Once quoted:
+
+| Field | Meaning |
+| ----- | ------- |
+| `final_price` | The price per contract with the fee inside: the chance the combo states, and the order's `limit` |
+| `shares` | Contracts the price buys (or sells) |
+| `member_usdc` | Buy: what you pay. Sell: what you receive |
+| `fee` | The fee inside the price, in USDC |
+| `returns` | Buy: what the combo pays if every leg wins (one USDC per contract). Sell: what you receive |
+| `expires_at_ms` | Accept before this (server clock) |
+| `legs[].shown_price` | Each leg's price scaled so the legs multiply to `final_price` |
+| `order_to_sign` | The EIP-712 order to sign, unchanged. `direction` 0 is a buy, 1 a sell |
+
+`status` moves `open` → `quoted` or `no_quotes`; `quoted` → `accepted`, `expired` or `withdrawn`; `accepted` → `filling` → `filled`, `partially_filled` (makers offered less than the amount) or `failed`. After an accept, `fill` is `{status, tx, filled_shares, filled_usdc, filled_fee}` with `status` `matched`, `mined`, `retrying`, `confirmed` or `failed`, and a failed request carries `failure: {reason, party}`.
+
+## <span class="request-type__post">POST</span> Accept a combo price
+
+`POST /api/v2/atlas/account/combinations/rfqs/{id}/accept`
+
+> Body
+
+```json
+{ "signature": "0x…", "signature_kind": "session" }
+```
+
+### Description
+
+Accepts the quoted price with your signature over `order_to_sign`, exactly as returned. Answers the request in status `accepted`; a repeat returns the first answer. Progress then arrives on the `rfq` stream as `fill.status` frames.
+
+| `signature_kind` | What signs |
+| ---------------- | ---------- |
+| `session` | Your [session trading key](#session-trading-keys) signs `order_to_sign.session_digest`. Up to `session_stake_cap` |
+| `passkey` | Your passkey signs `order_hash`, wrapped as a Safe contract signature |
+| `owner` | Your wallet's owner key signs the typed data |
+
+A price lasts `accept_window_ms` (10 seconds by default), so turn on a session key before you ask for a price: a passkey prompt may not finish in time.
+
+| Code | Meaning |
+| ---- | ------- |
+| 409 | `rfq.expired`, `rfq.no_quotes`, `rfq.not_quoted`, `rfq.leg_closed`, `combination.not_opted_in` |
+| 422 | `order.signature_invalid`, `session.grant_not_live`, `session.not_installed`, `session.stake_cap` (sign with the passkey), `wallet.modified` |
+
+## <span class="request-type__delete">DELETE</span> Withdraw a combo request
+
+`DELETE /api/v2/atlas/account/combinations/rfqs/{id}`
+
+### Description
+
+Withdraws a request that is still `open` or `quoted` and returns it in status `withdrawn`. 409 `rfq.not_withdrawable` once it has been accepted or has ended.
+
+## <span class="request-type__get">GET</span> Your combo positions
+
+`GET /api/v2/atlas/account/combinations/positions?state=open`<br/>
+`GET /api/v2/atlas/account/combinations/positions?state=settled`
+
+> Response
+
+```json
+[
+  {
+    "combo_key": "0x4f1c…",
+    "market_id": 9001,
+    "legs": [
+      { "market_id": 101, "side": "yes", "title": "Will X happen?", "event_id": 12, "event_slug": "will-x-happen", "state": "settled", "close_at": "2026-12-06T18:00:00.000Z", "price": null, "shown_price": null, "payout": { "numerator": "1", "denominator": "1" } },
+      { "market_id": 102, "side": "yes", "title": "Will Y happen?", "event_id": 14, "event_slug": "will-y-happen", "state": "active", "close_at": "2026-12-07T18:00:00.000Z", "price": null, "shown_price": null, "payout": null }
+    ],
+    "yes": { "qty": "61900819", "pending_qty": "0", "locked_qty": "0" },
+    "no": { "qty": "0", "pending_qty": "0", "locked_qty": "0" },
+    "cost": "9999999",
+    "current_return": "61900819",
+    "status": "open",
+    "actions": { "sell": false, "compress": [0], "redeem": { "yes": false, "no": false }, "merge": false, "collect": false },
+    "claim": null,
+    "deferred": []
+  }
+]
+```
+
+### Description
+
+The combos your Safe holds (`state=open`, the default) or has settled (`state=settled`). `yes` is the "all legs win" side, `no` the "not all legs win" side.
+
+| Field | Meaning |
+| ----- | ------- |
+| `qty` | The whole holding, including `pending_qty` (a fill not confirmed yet) and `locked_qty` (offered in a cash-out request). Free = `qty − pending_qty − locked_qty` |
+| `cost` | What you paid |
+| `current_return` | What the holding pays if every unresolved leg goes your way; after settlement, what is still to collect |
+| `status` | `pending` (a fill not confirmed), `awaiting_result` (a leg has closed and has no result yet), `redeemable`, `settled` or `open` |
+| `actions.sell` | A cash-out request is possible now: nothing pending, nothing settled, no leg closed without a result |
+| `actions.compress` | Indexes of resolved legs that can be settled out of the combo |
+| `actions.redeem` | Which side can be redeemed now |
+| `claim` | After settlement: `{value, redeemed}` in USDC |
+| `legs[].payout` | The leg's recorded payout for your side: `1/1` won, `0/1` lost, `1/2` void |
+
+## <span class="request-type__get">GET</span> Your combo activity
+
+`GET /api/v2/atlas/account/combinations/activity?limit=50&page=1`<br/>
+`GET /api/v2/atlas/account/combinations/activity?after={cursor}&limit=50`<br/>
+`GET /api/v2/atlas/account/combinations/activity?since_ms={ms}&limit=50`
+
+> Response
+
+```json
+[
+  { "kind": "fill", "combo_key": "0x4f1c…", "market_id": 9001, "side": "yes", "amount": "61900819", "usdc": "9999999", "tx": "0x…", "at_ms": 1765000012000, "cursor": "001765000012000:f:00000000000000000042", "rfq_id": "0x9a3e…", "direction": "buy" }
+]
+```
+
+### Description
+
+Your combo history: fills (a sold fill is a cash-out), `merge`, `compress`, `redeem`, `transfer_in`, `transfer_out`, `settlement`, and `result_deferred` / `result_claimed` for a result kept for you and later collected. Newest first by `page`; with `after` (a row's `cursor`) or `since_ms`, oldest first, so you can read the whole history page by page. `Total` in the headers counts every row. `amount` is contracts and `usdc` is USDC, both in base units.
+
+## <span class="request-type__post">POST</span> Combo holder exits
+
+`POST /api/v2/atlas/account/combinations/redeem` — `{ "combo_key": "0x…", "side": "yes" }`<br/>
+`POST /api/v2/atlas/account/combinations/compress` — `{ "combo_key": "0x…", "side": "yes", "leg": { "market_id": 101 }, "amount": "61900819" }`<br/>
+`POST /api/v2/atlas/account/combinations/merge` — `{ "combo_key": "0x…", "amount": "1000000" }`<br/>
+`POST /api/v2/atlas/account/combinations/collect` — `{ "op_id": "42" }`
+
+> Response
+
+```json
+{
+  "operation_id": 77,
+  "safe": "0x0dece7d83f8d47cd8dd8278c0f22c361c58577bd",
+  "nonce": "15",
+  "calls": [{ "to": "0x…", "data": "0x…", "operation": 0, "nonce": "15", "hash": "0x…" }],
+  "resumable": false
+}
+```
+
+### Description
+
+Each route builds a Safe transaction for you to sign and relay through [Relay Safe transaction](#relay-safe-transaction). Nothing moves until you relay it, and Calibri pays the network fee. These work even while new combo requests are turned off.
+
+| Route | What it does |
+| ----- | ------------ |
+| `redeem` | Pays out the whole free balance of `side` once its value is known: `yes` when every leg has resolved, `no` as soon as a leg loses. Else 422 `combination.not_redeemable` |
+| `compress` | Settles one resolved leg out of the combo: `amount` contracts become the same combo without that leg, at the value the leg paid (a won leg keeps them all, a void leg keeps half). Compressing the last leg pays USDC. 422 `combination.leg_not_resolved` before the leg has a result |
+| `merge` | Swaps `amount` pairs of one `yes` and one `no` contract for `amount` USDC |
+| `collect` | Collects a result an earlier operation kept for you (`actions.collect`, `deferred[]`) |
+
+Refusals: 404 `combination.not_found`; 422 `combination.position_pending` (a fill not confirmed yet), `combination.insufficient_position`, `wallet.modified` (a wallet under review may only redeem); 503 `wallet.state_pending`. The relay checks your holdings again and answers 409 `combination.plan_stale` when they changed: build again.
+
+## Combo WebSocket stream
+
+Subscribe to the private `rfq` stream (`?stream=rfq`, see [Websocket](#websocket)) to follow your requests. Each frame is `{"rfq": <message>}`:
+
+| `type` | When |
+| ------ | ---- |
+| `rfq.created` | Your request was opened; `rfq` is the request |
+| `rfq.closed` | The quote window closed, or the request was withdrawn; `rfq` is the request with its price, or `no_quotes` |
+| `fill.status` | Your accepted fill moved: `status` (`matched`, `mined`, `retrying`, `confirmed`, `failed`), `tx`, `filled_shares`, `filled_usdc`, `filled_fee`, and `failure` when it failed |
+| `error` | A refusal, with its `code` |
+
 
 # Public
 
@@ -2301,7 +2695,7 @@ Read or update member preferences (e.g. leaderboard opt-out and other display se
 
 # Fees
 
-Calibri charges **one trading fee**: a **taker fee**, paid by the taker (the side that crosses the book and fills a resting order). **Makers pay no fee.** The fee is charged **once, at the moment of the trade** — settlement and on-chain redemption take **no further fee**, so a winning share always pays the full `1.00`.
+Calibri charges **one trading fee**: a **taker fee**, paid by the taker (the side that crosses the book and fills a resting order). **Makers pay no fee.** The fee is charged **once, at the moment of the trade** — settlement and on-chain redemption take **no further fee**, so a winning contract always pays the full `1.00`.
 
 ### The fee is price-dependent (a bell curve)
 
@@ -2311,9 +2705,9 @@ The taker fee is **not** a flat percentage of notional. It peaks at price `0.50`
 fee = rate × volume × price × (1 − price)
 ```
 
-where `price` is the trade price (a probability in `(0,1)`), `volume` is the number of shares, and `rate` is the market's taker rate. In practice: you pay the most fee on coin-flip prices (near `0.50`) and very little on lopsided prices (near `0.05` or `0.95`), and the fee scales with your fill size. Any sub-unit residue rounds **up**.
+where `price` is the trade price (a probability in `(0,1)`), `volume` is the number of contracts, and `rate` is the market's taker rate. In practice: you pay the most fee on coin-flip prices (near `0.50`) and very little on lopsided prices (near `0.05` or `0.95`), and the fee scales with your fill size. Any sub-unit residue rounds **up**.
 
-This is the curve Polymarket publishes — `fee = C × rate × P × (1 − P)`; their worked example, 100 shares at `P = 0.50` with `rate = 0.07`, gives `$1.75`. Note it is **not** `rate × volume × min(P, 1 − P)`: that has the same shape and is **double** this at mid-market.
+In the usual notation, `fee = C × rate × P × (1 − P)`: 100 contracts at `P = 0.50` with `rate = 0.07` gives `$1.75`. Note it is **not** `rate × volume × min(P, 1 − P)`: that has the same shape and is **double** this at mid-market.
 
 ### The fee is reserved when you place, not when you fill
 
@@ -2340,7 +2734,7 @@ Two rewards are funded from the taker fee, each a percentage of it (operator-set
 - **Maker rebate** — when your **resting** order is filled (you provided liquidity), you earn a share of the taker's fee.
 - **Referral reward** — when a member you referred trades **as the taker**, you (the referrer) earn a share of their fee.
 
-Rewards **accrue as you trade** (a `pending` record is written; no money moves for the reward at trade time) and are paid out on a **daily sweep, independent of market settlement**. Watch the balance accrue live via [Pending rewards](#pending-rewards); payouts are made on-chain to your Safe. If a market is **voided**, your taker fee is refunded and each share pays `0.50` (see [Voids and postponements](#voids-and-postponements)); still-pending rewards are removed, but rewards already paid are **not** clawed back.
+Rewards **accrue as you trade** (a `pending` record is written; no money moves for the reward at trade time) and are paid out on a **daily sweep, independent of market settlement**. Watch the balance accrue live via [Pending rewards](#pending-rewards); payouts are made on-chain to your Safe. If a market is **voided**, your taker fee is refunded and each contract pays `0.50` (see [Voids and postponements](#voids-and-postponements)); still-pending rewards are removed, but rewards already paid are **not** clawed back.
 
 # Websocket
 
@@ -2731,8 +3125,8 @@ These figures track the pool that collateralises your orders — the off-chain m
 2. **Order Cancellation** - Unlocks the collateral and any unconsumed fee reserve when the unmatched remainder is canceled
 3. **Partial Fill** - Each partial fill keeps the matched collateral locked against the new contract
 4. **Order Rejection** - Collateral unlock if order validation fails after initial lock
-5. **Redemption** - USDC returns to your Safe after you [redeem](#redeeming-winnings) a winning position, and the mirror is credited
-6. **Void** - A voided market pays `0.50` per share on both outcomes and refunds the taker fee
+5. **Redemption** - USDC returns to your Safe after you [redeem](#redeeming-payouts) a winning position, and the mirror is credited
+6. **Void** - A voided market pays `0.50` per contract on both outcomes and refunds the taker fee
 
 <aside class="warning">
 Settlement does <strong>not</strong> credit a winner automatically. On-chain resolution only makes the winning outcome token redeemable — the balance moves when <strong>you redeem</strong>. Do not wait on a balance event at resolution time.
@@ -2740,7 +3134,7 @@ Settlement does <strong>not</strong> credit a winner automatically. On-chain res
 
 **Example 1: Order Creation (Collateral Lock)**
 
-When you place a YES order for 100 shares @ `0.60` USDC, `60.00` USDC of collateral is locked — plus the taker-fee reserve (`1.68` at a 7% rate; see [Fees](#fees)):
+When you place a YES order for 100 contracts @ `0.60` USDC, `60.00` USDC of collateral is locked — plus the taker-fee reserve (`1.68` at a 7% rate; see [Fees](#fees)):
 
 ```json
 {
@@ -2772,7 +3166,7 @@ When you cancel the unmatched remainder, the locked USDC and the unconsumed fee 
 
 **Example 3: Redemption (after you claim a win)**
 
-Resolution alone moves nothing. Once you [redeem](#redeeming-winnings), each winning share pays the full `1.00` USDC into your Safe (no settlement or redemption fee — the platform fee was taken at trade time) and the mirror is credited:
+Resolution alone moves nothing. Once you [redeem](#redeeming-payouts), each winning contract pays the full `1.00` USDC into your Safe (no settlement or redemption fee — the platform fee was taken at trade time) and the mirror is credited:
 
 ```json
 {
@@ -2788,7 +3182,7 @@ Resolution alone moves nothing. Once you [redeem](#redeeming-winnings), each win
 
 **Example 4: Partial Fill**
 
-When your order is partially filled (50 of 100 shares match), the matched collateral remains locked against the new contract:
+When your order is partially filled (50 of 100 contracts match), the matched collateral remains locked against the new contract:
 
 ```json
 {
@@ -2874,7 +3268,7 @@ An **event** (the real-world question) and each of its **markets** (a tradable Y
 | `active` | **Open for trading** — orders accepted | engine market state `open` |
 | `closed` | Past its close time — **no new orders**; awaiting resolution | engine `frozen`; also covers the internal `resolving` / review steps |
 | `determined` | Outcome decided; payout may still be in flight | engine `settling` |
-| `settled` | Resolved and paid out — winners `1.00`/share, losers `0` | engine `settled` |
+| `settled` | Resolved and paid out — winners `1.00`/contract, losers `0` | engine `settled` |
 | `cancelled` | Cancelled before resolution | — |
 | `voided` | Every position's collateral (and taker fee) refunded | on-chain `[1,1]` for CTF markets |
 
@@ -2944,14 +3338,14 @@ Notes:
 | side             | string            | Either 'yes' or 'no'.                                   |
 | ord_type         | string            | Type of order, either 'limit' or 'market'.              |
 | post_only        | boolean           | If the Limit order was submitted as post_only .         |
-| price            | double            | Probability price per share `0.01`–`0.99` (in USDC).    |
+| price            | double            | Probability price per contract `0.01`–`0.99` (in USDC).    |
 | state            | string            | Current state of the order [Order states](#states)      |
 | market           | string            | The market in which the order is placed, e.g. '12'.     |
 | created_at       | string            | Order create time in iso8601 format.                    |
 | updated_at       | string            | Order updated time in iso8601 format.                   |
-| origin_volume    | double            | The original number of shares of the order.             |
-| remaining_volume | double            | The remaining (unmatched) shares of the order.          |
-| filled_volume    | double            | The matched share volume of the order.                  |
+| origin_volume    | double            | The original number of contracts of the order.             |
+| remaining_volume | double            | The remaining (unmatched) contracts of the order.          |
+| filled_volume    | double            | The matched contract volume of the order.               |
 | contracts_count  | integer           | Number of contracts formed from this order.             |
 | locked           | double            | Collateral currently locked for this order (USDC). A separate [taker-fee reserve](#the-fee-is-reserved-when-you-place-not-when-you-fill) is held alongside it and released when unused. |
 | quote_currency   | string            | Settlement currency for the market (e.g. 'usdc').       |
@@ -2968,11 +3362,11 @@ while the metadata fields remain.
 | ---------------- | ------ | -------------------------------------------- |
 | id               | string | Unique market id eg '12'                      |
 | name             | string | Market name.                                 |
-| base_unit        | string | Outcome share unit.                          |
+| base_unit        | string | Outcome contract unit.                       |
 | quote_unit       | string | Settlement currency (e.g. 'usdc').           |
 | min_price        | double | Minimum order price (probability, e.g. 0.01).|
 | max_price        | double | Maximum order price (probability, e.g. 0.99).|
-| min_amount       | double | Minimum order size in shares.                |
+| min_amount       | double | Minimum order size in contracts.                |
 | amount_precision | double | Precision for order amount.                  |
 | price_precision  | double | Precision for order price.                   |
 | status           | string | Published lifecycle state — see [the vocabulary](#published-status-vocabulary). Replaces the removed `aasm_state` |
@@ -3101,8 +3495,8 @@ Your funds are `balance_safe` / `locked_safe` — the off-chain mirror of the US
 | Contract states | Description |
 | --------------- | ----------- |
 | active          | Matched and held to settlement |
-| settled_yes     | Resolved YES — the YES leg redeems `1.00`/share |
-| settled_no      | Resolved NO — the NO leg redeems `1.00`/share |
+| settled_yes     | Resolved YES — the YES leg redeems `1.00`/contract |
+| settled_no      | Resolved NO — the NO leg redeems `1.00`/contract |
 | voided          | Refunded — every leg reclaims its collateral and its taker fee |
 
 | `settlement_status` | Description |
